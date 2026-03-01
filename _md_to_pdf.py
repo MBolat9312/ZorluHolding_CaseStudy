@@ -1,19 +1,59 @@
 """
 Markdown-to-PDF converter with proper image embedding and table rendering.
-Uses: markdown (MD→HTML), xhtml2pdf (HTML→PDF).
+Uses: markdown (MD->HTML), xhtml2pdf (HTML->PDF).
 
 Strategy for tables:
 - All tables render as proper HTML <table> elements
 - Tables with 5-7 columns get reduced font (7pt)
-- Tables with 8+ columns get further reduced font (6pt)  
+- Tables with 8+ columns get further reduced font (6pt)
 - If xhtml2pdf crashes on a specific table, only that table falls back to <pre>
 """
-import os, re, base64, html as html_mod, sys, traceback
+import os, re, base64, html as html_mod, sys, traceback, shutil
 from io import BytesIO
 import markdown
-from xhtml2pdf import pisa
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.lib.fonts import addMapping
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+
+# ── Register Arial TTF with reportlab for full Turkish/Unicode support ──
+_FONT_SRC = r"C:\Windows\Fonts"
+_FONT_LOCAL = os.path.join(BASE, "fonts")
+os.makedirs(_FONT_LOCAL, exist_ok=True)
+
+_VARIANTS = [
+    ("arial.ttf",   "CustomArial",            0, 0),
+    ("arialbd.ttf", "CustomArial_bold",       1, 0),
+    ("ariali.ttf",  "CustomArial_italic",     0, 1),
+    ("arialbi.ttf", "CustomArial_bolditalic", 1, 1),
+]
+for fname, reg_name, _b, _i in _VARIANTS:
+    dst = os.path.join(_FONT_LOCAL, fname)
+    if not os.path.exists(dst):
+        src_path = os.path.join(_FONT_SRC, fname)
+        if os.path.exists(src_path):
+            shutil.copy2(src_path, dst)
+    if os.path.exists(dst):
+        pdfmetrics.registerFont(TTFont(reg_name, dst))
+
+addMapping("CustomArial", 0, 0, "CustomArial")
+addMapping("CustomArial", 1, 0, "CustomArial_bold")
+addMapping("CustomArial", 0, 1, "CustomArial_italic")
+addMapping("CustomArial", 1, 1, "CustomArial_bolditalic")
+
+# ── Inject into xhtml2pdf's DEFAULT_FONT so it resolves our font by name ──
+from xhtml2pdf import default as _xhtml2pdf_default
+_custom_entries = {
+    "customarial":      "CustomArial",
+    "customarial_00":   "CustomArial",
+    "customarial_10":   "CustomArial_bold",
+    "customarial_01":   "CustomArial_italic",
+    "customarial_11":   "CustomArial_bolditalic",
+}
+_xhtml2pdf_default.DEFAULT_FONT.update(_custom_entries)
+
+from xhtml2pdf import pisa
 
 CSS = """
 @page {
@@ -21,7 +61,7 @@ CSS = """
     margin: 2cm 1.5cm;
 }
 body {
-    font-family: Helvetica, Arial, sans-serif;
+    font-family: 'CustomArial';
     font-size: 10pt;
     line-height: 1.5;
     color: #1a1a1a;
@@ -59,14 +99,14 @@ th {
 }
 
 code {
-    font-family: Courier, monospace;
+    font-family: 'CustomArial';
     font-size: 9pt;
     background-color: #f0f0f0;
     color: #222;
     padding: 1pt 3pt;
 }
 pre {
-    font-family: Courier, monospace;
+    font-family: 'CustomArial';
     font-size: 7pt;
     line-height: 1.25;
     background-color: #f5f5f5;
@@ -317,6 +357,9 @@ if __name__ == '__main__':
         ("01_data_discovery.md", "01_data_discovery.pdf", False),
         ("02_analysis.md", "02_analysis.pdf", False),
         ("03_lean_canvas.md", "03_lean_canvas.pdf", True),
+        ("01_data_discovery_tr.md", "01_data_discovery_tr.pdf", False),
+        ("02_analysis_tr.md", "02_analysis_tr.pdf", False),
+        ("03_lean_canvas_tr.md", "03_lean_canvas_tr.pdf", True),
     ]
     print("Starting PDF conversion...\n")
     for md_name, pdf_name, landscape in files:

@@ -13,12 +13,18 @@ ml-25m/
 # ── Generated outputs (reproducible via pipeline scripts) ──
 outputs/
 
-# ── Documentation files (markdown, PDF, Word — kept local only) ──
+# ── Documentation files (markdown, Word — kept local only) ──
 *.md
 !README.md
-*.pdf
 *.docx
-*.pptx
+
+# ── PDF deliverables (allow) ──
+!*.pdf
+# Exclude the case-study input PDF (not our deliverable)
+Zorlu Teknoloji - DS Case Study.pdf
+
+# ── Presentation deliverables (allow) ──
+!*.pptx
 
 # ── Temporary / one-off scripts ──
 _fix_genre_heatmap.py
